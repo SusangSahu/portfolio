@@ -1,10 +1,9 @@
 {
   "name": "weflash-studio-replica",
   "version": "1.0.0",
-  "description": "Local replica of weflash.studio",
-  "main": "server.js",
+  "description": "Portfolio website",
   "scripts": {
-    "start": "node server.js"
+    "start": "node scripts/server.js"
   },
   "license": "ISC"
 }
