@@ -91,25 +91,30 @@ html.nt-loading .header_actions {
   position: absolute;
   left: 0;
   right: 0;
-  top: 7.3vw;
-  bottom: 18.46vw;
+  bottom: clamp(1rem, 3.8vh, 3rem);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
+  justify-content: flex-end;
   color: #0b0f10;
-  font-family: var(--wf-font);
-  font-weight: 800;
-  font-size: min(14vw, calc((100vh - 28vw) / 2));
+  font-family: "Anton", "Barlow Condensed", sans-serif;
+  font-weight: 400;
+  font-size: clamp(5.5rem, 15vw, 13.5rem);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  padding: 0.08em 0;
   opacity: 0;
-  transition: opacity 0.3s ease, transform 0.65s cubic-bezier(0.65, 0, 0.35, 1), color 0.25s ease;
+  transform: translate3d(0, 48px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.25s ease;
 }
 
 .nt-loader-num.is-on {
   opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .nt-loader-num.is-complete {
@@ -118,32 +123,41 @@ html.nt-loading .header_actions {
 
 .nt-loader.is-out .nt-loader-num {
   opacity: 0;
-  transform: translateY(-28px) scale(0.96);
+  transform: translate3d(0, 110%, 0);
+  transition:
+    opacity 0.45s ease,
+    transform 0.65s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .nt-odo {
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
+  will-change: transform, filter;
 }
 
 .nt-odo-col {
   height: 1em;
   overflow: hidden;
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 
 .nt-odo-col.is-hundreds {
   width: 0;
   opacity: 0;
-  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+  transform: translateY(18%);
+  transition:
+    width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nt-odo-col.is-hundreds.is-visible {
-  width: 0.48em;
+  width: 0.44em;
   opacity: 1;
+  transform: translateY(0);
 }
 
 .nt-odo-track {
@@ -160,12 +174,13 @@ html.nt-loading .header_actions {
 }
 
 .nt-odo-pct {
-  font-size: 0.26em;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 0.28em;
   font-weight: 700;
-  margin-left: 0.14em;
-  margin-top: 0.42em;
+  margin-left: 0.12em;
+  margin-top: 0.22em;
   letter-spacing: 0;
-  color: rgba(11, 15, 16, 0.45);
+  color: rgba(11, 15, 16, 0.42);
   transition: color 0.25s ease;
 }
 
@@ -173,62 +188,11 @@ html.nt-loading .header_actions {
   color: #6e6e6e;
 }
 
-.nt-loader-bar {
-  width: min(19rem, 56vw);
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(11, 15, 16, 0.12);
-  overflow: hidden;
-  position: relative;
-}
-
-.nt-loader-bar-fill {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, #0b0f10 0%, #525252 65%, #8c8c8c 100%);
-  transform-origin: left center;
-  transform: scaleX(0);
-  will-change: transform;
-}
-
 @media (orientation: portrait) {
   .nt-loader-num {
-    font-size: min(24vw, calc((100vh - 35.75vw) / 2));
+    font-size: clamp(4.75rem, 24vw, 9.5rem);
+    bottom: clamp(1.5rem, 6vh, 4rem);
   }
-}
-
-.nt-loader-wordmark-wrap {
-  position: absolute;
-  left: 0;
-  bottom: -20px;
-  width: 100vw;
-  pointer-events: none;
-  transition: transform 700ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-.nt-loader.is-out .nt-loader-wordmark-wrap {
-  transform: translateY(110%);
-}
-
-.nt-loader-name {
-  width: 100%;
-  height: auto;
-  max-width: none;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.nt-loader-name.is-outline.is-on {
-  opacity: 0.16;
-}
-
-.nt-loader-name.is-fill {
-  position: absolute;
-  inset: 0;
-  opacity: 0.08;
-  clip-path: inset(0 100% 0 0);
-  will-change: clip-path;
 }
 
 /* Ambient Haze & Persistent 3D Logo */
