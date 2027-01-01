@@ -132,11 +132,10 @@
      ========================================================================= */
   const ntLoader = document.getElementById('nt-loader');
   const ntLoaderNum = document.getElementById('nt-loader-num');
+  const ntOdo = document.getElementById('nt-odo');
   const ntOdoH = document.getElementById('nt-odo-h');
   const ntOdoT = document.getElementById('nt-odo-t');
   const ntOdoU = document.getElementById('nt-odo-u');
-  const ntLoaderBarFill = document.getElementById('nt-loader-bar-fill');
-  const ntLoaderWordmarkFill = document.getElementById('nt-loader-wordmark-fill');
   const header = document.getElementById('site-header');
   const headerBrand = document.querySelector('.header_brand');
   const logoCanvas = document.getElementById('logo3d');
@@ -169,6 +168,8 @@
   let loaderExiting = false;
   let loaderExitProgress = 0;
   let loaderExitStart = 0;
+  let loaderStartTime = performance.now();
+  let loaderPct = 0;
   let headerHover = false;
   let spinImpulse = 0;
 
@@ -187,11 +188,13 @@
   const logoTarget = {
     x: 0,
     y: 0,
-    scale: 0.42,
-    rotX: 0,
-    rotY: 0,
-    rotZ: 0,
+    scale: loaderActive ? 0.72 : 0.42,
+    rotX: loaderActive ? 0.42 : 0,
+    rotY: loaderActive ? -Math.PI : 0,
+    rotZ: loaderActive ? -0.22 : 0,
     inkDark: 1,
+    alpha: loaderActive ? 0 : 1,
+    reveal: loaderActive ? -0.18 : 2.0,
     docked: false,
     blur: 0
   };
@@ -199,11 +202,13 @@
   const logoCur = {
     x: 0,
     y: 0,
-    scale: 0.42,
-    rotX: 0.08,
-    rotY: -0.65,
-    rotZ: -0.15,
+    scale: loaderActive ? 0.72 : 0.42,
+    rotX: loaderActive ? 0.42 : 0.08,
+    rotY: loaderActive ? -Math.PI : -0.65,
+    rotZ: loaderActive ? -0.22 : -0.15,
     inkDark: 1,
+    alpha: loaderActive ? 0 : 1,
+    reveal: loaderActive ? -0.18 : 2.0,
     blur: 0
   };
 
@@ -306,7 +311,7 @@
   }
 
   /* =========================================================================
-     ROLLING ODOMETER + EMERALD HAIRLINE + WORDMARK FILL LOADER
+     LOADER: BIG 3D LOGO AT TOP + BOTTOM CINEMATIC ODOMETER COUNTER
      ========================================================================= */
   function runNtLoader() {
     if (!ntLoader || !ntLoaderNum || !ntOdoH || !ntOdoT || !ntOdoU) {
@@ -320,57 +325,63 @@
     const tTrack = ntOdoT.querySelector('.nt-odo-track');
     const uTrack = ntOdoU.querySelector('.nt-odo-track');
 
-    const DURATION = 1850;
-    const HOLD_AT_100 = 260;
+    const REVEAL_MS = 1900;       // Phase 1: full-screen 3D forge & light-sweep reveal
+    const HOLD_FULL_MS = 450;     // Phase 2: hold full-screen logo dead center
+    const MOVE_UP_MS = 900;       // Phase 3: shrink to half-screen & glide to upper half
+    const COUNT_DELAY = REVEAL_MS + HOLD_FULL_MS + MOVE_UP_MS; // Phase 4: start loading in lower half
+    const DURATION = 2100;
+    const HOLD_AT_100 = 320;
     const OUT_MS = 700;
 
-    // Quintic ease-in-out gives a snappy acceleration and silky deceleration into 100%
-    const easeInOutExpoish = (t) =>
-      t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+    // Smooth quintic ease-in-out for a refined acceleration + silky lock into 100%
+    const easeInOutQuint = (t) =>
+      t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
 
     function startSequence() {
-      const t0 = performance.now();
+      loaderStartTime = performance.now();
+      let countStarted = false;
+      let countT0 = 0;
+      let prevVal = 0;
 
-      function tick(now) {
-        const raw = clamp((now - t0) / DURATION, 0, 1);
-        const p = easeInOutExpoish(raw);
-        const val = p * 100; // 0.0 -> 100.0
+      function tickCount(now) {
+        const raw = clamp((now - countT0) / DURATION, 0, 1);
+        const p = easeInOutQuint(raw);
+        loaderPct = p;
+        const val = p * 100;
         const intVal = Math.min(100, Math.round(val));
+        const speed = clamp(Math.abs(val - prevVal) * 0.9, 0, 1);
+        prevVal = val;
 
         ntLoader.setAttribute('aria-valuenow', String(intVal));
 
-        // 1. Odometer reels:
-        //    - Units reel rolls through 2 full decades (0..20)
-        //    - Tens reel rolls smoothly from 0..10 (landing on second '0' at 100)
-        //    - Hundreds column slides open cleanly as we cross 92%
+        // 1. Odometer reels (units rolls twice, tens rolls once, hundreds slides in at 90%)
         const uOffset = (val / 100) * 20;
         const tOffset = (val / 100) * 10;
-        const hReady = val >= 92;
+        const hReady = val >= 90;
         ntOdoH.classList.toggle('is-visible', hReady);
         if (hTrack) hTrack.style.transform = `translate3d(0, ${hReady ? -1 : 0}em, 0)`;
         if (tTrack) tTrack.style.transform = `translate3d(0, ${-tOffset.toFixed(4)}em, 0)`;
         if (uTrack) uTrack.style.transform = `translate3d(0, ${-uOffset.toFixed(4)}em, 0)`;
 
-        // 2. Emerald hairline progress bar
-        if (ntLoaderBarFill) {
-          ntLoaderBarFill.style.transform = `scaleX(${p.toFixed(4)})`;
-        }
-
-        // 3. Synchronized WEFLASH bottom wordmark fill
-        if (ntLoaderWordmarkFill) {
-          const rightInset = Math.max(0, 100 - val);
-          ntLoaderWordmarkFill.style.clipPath = `inset(0 ${rightInset.toFixed(2)}% 0 0)`;
+        // 2. Subtle velocity-based scale + vertical motion blur feel on the counter
+        if (ntOdo) {
+          const blurPx = (speed * 2.2).toFixed(2);
+          const sc = (1 + speed * 0.035).toFixed(3);
+          ntOdo.style.transform = `scale(${sc})`;
+          ntOdo.style.filter = speed > 0.12 ? `blur(${blurPx}px)` : 'none';
         }
 
         if (raw < 1) {
-          requestAnimationFrame(tick);
+          requestAnimationFrame(tickCount);
         } else {
-          // Lock cleanly on 100% with emerald flash highlight
+          // Crisp settle on 100%
           if (hTrack) hTrack.style.transform = 'translate3d(0, -1em, 0)';
           if (tTrack) tTrack.style.transform = 'translate3d(0, -10em, 0)';
           if (uTrack) uTrack.style.transform = 'translate3d(0, -20em, 0)';
-          if (ntLoaderBarFill) ntLoaderBarFill.style.transform = 'scaleX(1)';
-          if (ntLoaderWordmarkFill) ntLoaderWordmarkFill.style.clipPath = 'inset(0 0% 0 0)';
+          if (ntOdo) {
+            ntOdo.style.transform = 'scale(1)';
+            ntOdo.style.filter = 'none';
+          }
           ntLoaderNum.classList.add('is-complete');
 
           setTimeout(() => {
@@ -388,7 +399,20 @@
         }
       }
 
-      requestAnimationFrame(tick);
+      // Wait until the full-screen logo reveal + shrink/move-to-upper-half finishes
+      // before revealing the counter and starting the loading sequence in the lower half.
+      function waitForLogoMove(now) {
+        if (!countStarted && now - loaderStartTime >= COUNT_DELAY) {
+          countStarted = true;
+          countT0 = now;
+          ntLoaderNum.classList.add('is-on');
+          requestAnimationFrame(tickCount);
+          return;
+        }
+        requestAnimationFrame(waitForLogoMove);
+      }
+
+      requestAnimationFrame(waitForLogoMove);
     }
 
     if (document.fonts && document.fonts.ready) {
@@ -553,6 +577,7 @@
       uniform vec3 uRot;
       varying vec3 vNorm;
       varying float vFace;
+      varying vec2 vLocalPos;
       void main() {
         float cz = cos(uRot.z), sz = sin(uRot.z);
         vec3 p0 = vec3(aPos.x * cz - aPos.y * sz, aPos.x * sz + aPos.y * cz, aPos.z);
@@ -568,6 +593,7 @@
 
         vNorm = normalize(n2);
         vFace = aFace;
+        vLocalPos = aPos.xy;
         float persp = 1.0 / (1.0 - p2.z * 0.28);
         vec2 screenPos = p2.xy * uScale * persp * uAspect + uOffset;
         gl_Position = vec4(screenPos, p2.z * 0.2, 1.0);
@@ -578,10 +604,18 @@
       precision mediump float;
       varying vec3 vNorm;
       varying float vFace;
+      varying vec2 vLocalPos;
       uniform vec3 uLightDir;
       uniform float uInkDark;
       uniform float uHover;
+      uniform float uAlpha;
+      uniform float uReveal;
       void main() {
+        // Diagonal light-sweep reveal across the local geometry
+        float diag = (vLocalPos.x * 0.72 + vLocalPos.y * 0.68) * 0.55 + 0.5;
+        float edgeAlpha = 1.0 - smoothstep(uReveal - 0.14, uReveal, diag);
+        if (edgeAlpha < 0.01) discard;
+
         vec3 n = normalize(vNorm);
         vec3 l = normalize(uLightDir);
         vec3 rimDir = normalize(vec3(-l.x * 0.7, -l.y * 0.5, 0.55));
@@ -598,9 +632,13 @@
         vec3 darkCol = darkBase + vec3(0.12) * diff + vec3(0.10, 0.15, 0.12) * rim * 0.25 + vec3(0.10) * spec;
 
         vec3 col = mix(lightCol, darkCol, uInkDark);
+        // Sculptural metallic sweep glint riding the reveal edge
+        float sheenBand = smoothstep(0.19, 0.0, abs(diag - (uReveal - 0.07)));
+        float sheenFade = 1.0 - smoothstep(1.02, 1.24, uReveal);
+        col += vec3(0.76, 0.80, 0.86) * sheenBand * sheenFade * 0.85;
         // Subtle emerald rim sheen on header hover
         col += vec3(0.10, 0.45, 0.26) * uHover * rim * 0.65;
-        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha * edgeAlpha, 0.0, 1.0));
       }
     `;
 
@@ -637,6 +675,8 @@
     const uLightDir = gl.getUniformLocation(prog, 'uLightDir');
     const uInkDark = gl.getUniformLocation(prog, 'uInkDark');
     const uHover = gl.getUniformLocation(prog, 'uHover');
+    const uAlpha = gl.getUniformLocation(prog, 'uAlpha');
+    const uReveal = gl.getUniformLocation(prog, 'uReveal');
 
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -653,24 +693,43 @@
       spinImpulse = lerp(spinImpulse, 0, 0.08);
       hoverVal = lerp(hoverVal, headerHover ? 1 : 0, 0.12);
 
-      // Update Preloader exit progress (700ms ease flight from top-center to header dock)
+      // Update Preloader exit progress (720ms smooth cubic flight from upper half to header dock)
       if (loaderActive && loaderExiting) {
-        loaderExitProgress = easeOutCubic(clamp((now - loaderExitStart) / 700, 0, 1));
+        const t = clamp((now - loaderExitStart) / 720, 0, 1);
+        loaderExitProgress = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
 
       // Compute active target pose from scroll sections + preloader
       computeLogoTargetPose(now);
 
-      // Spring-smooth current pose toward target
-      const follow = loaderActive ? 0.18 : 0.11;
-      logoCur.x = lerp(logoCur.x, logoTarget.x, follow);
-      logoCur.y = lerp(logoCur.y, logoTarget.y, follow);
-      logoCur.scale = lerp(logoCur.scale, logoTarget.scale, follow);
-      logoCur.rotX = lerp(logoCur.rotX, logoTarget.rotX, 0.1);
-      logoCur.rotY = lerp(logoCur.rotY, logoTarget.rotY, 0.1);
-      logoCur.rotZ = lerp(logoCur.rotZ, logoTarget.rotZ, 0.1);
-      logoCur.inkDark = lerp(logoCur.inkDark, logoTarget.inkDark, 0.14);
-      logoCur.blur = lerp(logoCur.blur, logoTarget.blur, 0.12);
+      // During the preloader reveal, shrink/ascent, and dock flight, follow the exact
+      // eased curve directly (no double-damping lag or mushy wobble).
+      const directLoaderDrive = loaderActive && window.scrollY < 40;
+      if (directLoaderDrive) {
+        logoCur.x = logoTarget.x;
+        logoCur.y = logoTarget.y;
+        logoCur.scale = logoTarget.scale;
+        logoCur.rotX = logoTarget.rotX;
+        logoCur.rotY = logoTarget.rotY;
+        logoCur.rotZ = logoTarget.rotZ;
+        logoCur.inkDark = logoTarget.inkDark;
+        logoCur.alpha = logoTarget.alpha;
+        logoCur.reveal = logoTarget.reveal;
+        logoCur.blur = 0;
+      } else {
+        // Spring-smooth current pose toward target
+        const follow = 0.11;
+        logoCur.x = lerp(logoCur.x, logoTarget.x, follow);
+        logoCur.y = lerp(logoCur.y, logoTarget.y, follow);
+        logoCur.scale = lerp(logoCur.scale, logoTarget.scale, follow);
+        logoCur.rotX = lerp(logoCur.rotX, logoTarget.rotX, 0.1);
+        logoCur.rotY = lerp(logoCur.rotY, logoTarget.rotY, 0.1);
+        logoCur.rotZ = lerp(logoCur.rotZ, logoTarget.rotZ, 0.1);
+        logoCur.inkDark = lerp(logoCur.inkDark, logoTarget.inkDark, 0.14);
+        logoCur.alpha = lerp(logoCur.alpha, logoTarget.alpha ?? 1, 0.18);
+        logoCur.reveal = 2.0;
+        logoCur.blur = lerp(logoCur.blur, logoTarget.blur, 0.12);
+      }
 
       // Toggle header z-index class seamlessly when docked or preloading
       const isDockZ = logoTarget.docked || loaderActive;
@@ -681,9 +740,15 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       const aspect = logoCanvas.width / Math.max(1, logoCanvas.height);
-      const idleBreathX = Math.sin(now * 0.0011) * 0.045;
-      const idleBreathY = Math.cos(now * 0.00085) * 0.065;
-      const cursorTiltScale = logoTarget.docked ? 0.42 : 0.36;
+      const elapsed = now - loaderStartTime;
+      // Keep the full-screen reveal & ascent razor-clean; blend in living breath &
+      // cursor tilt once the logo settles in the upper half during loading.
+      const aliveMix = loaderActive
+        ? clamp((elapsed - 3100) / 500, 0, 1) * (loaderExiting ? 1 - loaderExitProgress : 1)
+        : 1;
+      const idleBreathX = Math.sin(now * 0.0011) * 0.045 * aliveMix;
+      const idleBreathY = Math.cos(now * 0.00085) * 0.065 * aliveMix;
+      const cursorTiltScale = (logoTarget.docked ? 0.42 : 0.36) * aliveMix;
 
       gl.uniform2f(uAspect, 1 / aspect, 1);
       gl.uniform2f(uOffset, logoCur.x, logoCur.y);
@@ -697,6 +762,8 @@
       gl.uniform3f(uLightDir, -0.35 + smoothMouseX * 0.65, 0.55 - smoothMouseY * 0.55, 0.85);
       gl.uniform1f(uInkDark, logoCur.inkDark);
       gl.uniform1f(uHover, hoverVal);
+      gl.uniform1f(uAlpha, logoCur.alpha);
+      gl.uniform1f(uReveal, logoCur.reveal);
 
       gl.drawArrays(gl.TRIANGLES, 0, vertCount);
       requestAnimationFrame(frame);
@@ -725,28 +792,70 @@
       logoTarget.rotY = 0;
       logoTarget.rotZ = 0;
       logoTarget.inkDark = 1;
+      logoTarget.alpha = 1;
+      logoTarget.reveal = 2.0;
       logoTarget.docked = true;
       logoTarget.blur = 0;
       return;
     }
 
-    // Loader active: WEFLASH W-bolt sits at exact nathantrost.com top-center position in pure dark ink,
-    // then flies smoothly into the top-left WEFLASH header dock when .nt-loader.is-out triggers
+    // Loader active: 4-phase choreography
+    // 1) 0–1900ms: Full-screen 3D logo sweeps & turns dramatically into center screen
+    // 2) 1900–2350ms: Brief hero hold at full screen
+    // 3) 2350–3250ms: Shrinks to half-screen & rises smoothly into the upper half
+    // 4) 3250ms+: Holds in upper half while odometer loads in lower half, then docks
     if (loaderActive && sy < 40) {
-      const t = loaderExiting ? loaderExitProgress : 0;
-      const topCenterY = 1 - (54 / vh) * 2;
-      const topCenterScale = 96 / vh;
-      logoTarget.x = lerp(0, dock.x, t);
-      logoTarget.y = lerp(topCenterY, dock.y, t);
-      logoTarget.scale = lerp(topCenterScale, dock.scale, t);
-      logoTarget.rotX = 0;
-      logoTarget.rotY = 0;
-      logoTarget.rotZ = 0;
-      logoTarget.inkDark = lerp(1, 0, t);
+      const elapsed = Math.max(0, now - loaderStartTime);
+      const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+      const easeInOutCubic = (t) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const easeInOutQuart = (t) =>
+        t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+      const easeOutBackSoft = (t) => {
+        const c1 = 0.9;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+
+      // Phase 1: Full-screen reveal (0 -> 1900ms)
+      const pRevealRaw = clamp(elapsed / 1900, 0, 1);
+      const pReveal = easeInOutCubic(pRevealRaw);
+      const pTurn = easeOutExpo(pRevealRaw);
+      const pPop = easeOutBackSoft(clamp(elapsed / 1500, 0, 1));
+      const revealUniform = lerp(-0.18, 1.32, pReveal);
+      const alphaT = easeOutCubic(clamp(elapsed / 420, 0, 1));
+
+      // Phase 3: Shrink to half-screen & move to upper half (2350 -> 3250ms)
+      const pMove = easeInOutQuart(clamp((elapsed - 2350) / 900, 0, 1));
+
+      // Full-screen scale (~92% of viewport height) -> half-screen scale (~43% height)
+      const fullScale = lerp(0.68, 0.96, pPop);
+      const stageScale = lerp(fullScale, 0.46, pMove);
+      const stageY = lerp(0.0, 0.28, pMove);
+      // Dynamic forward pitch arc during ascent, leveling out cleanly on arrival
+      const ascentTilt = Math.sin(pMove * Math.PI) * 0.22;
+      const stageRotX = lerp(0.42, 0.0, pTurn) + ascentTilt;
+      const stageRotY = lerp(-Math.PI, 0.0, pTurn);
+      const stageRotZ = lerp(-0.22, 0.0, pTurn);
+
+      const exitT = loaderExiting ? loaderExitProgress : 0;
+
+      logoTarget.x = lerp(0, dock.x, exitT);
+      logoTarget.y = lerp(stageY, dock.y, exitT);
+      logoTarget.scale = lerp(stageScale, dock.scale, exitT);
+      logoTarget.rotX = lerp(stageRotX, 0, exitT);
+      logoTarget.rotY = lerp(stageRotY, 0, exitT);
+      logoTarget.rotZ = lerp(stageRotZ, 0, exitT);
+      logoTarget.inkDark = lerp(1, 0, exitT);
+      logoTarget.alpha = loaderExiting ? 1 : alphaT;
+      logoTarget.reveal = loaderExiting ? 2.0 : revealUniform;
       logoTarget.docked = true;
       logoTarget.blur = 0;
       return;
     }
+
+    logoTarget.alpha = 1;
+    logoTarget.reveal = 2.0;
 
     // Default: docked in top-left header
     let x = dock.x;
